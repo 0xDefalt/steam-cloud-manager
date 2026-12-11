@@ -7,6 +7,8 @@ mod cloud;
 #[cfg(windows)]
 mod i18n;
 #[cfg(windows)]
+mod store;
+#[cfg(windows)]
 mod ui;
 #[cfg(windows)]
 mod worker;

@@ -182,6 +182,7 @@ pub fn configure(ctx: &Context) {
             );
             visuals.selection.bg_fill = colors.selected_hover;
             visuals.selection.stroke = Stroke::new(1.0_f32, colors.text);
+            visuals.hyperlink_color = colors.focus;
         });
     }
 }

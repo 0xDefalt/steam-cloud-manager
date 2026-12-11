@@ -11,6 +11,7 @@ use eframe::egui::{self, Align, Color32, Context, Frame, Layout, Margin, RichTex
 use crate::cloud::{CloudError, Snapshot};
 use crate::i18n::{Locale, Text, text};
 use crate::ui::files::{self, FileAction, format_size};
+use crate::ui::search::{SearchAction, SearchDialog};
 use crate::ui::theme::{ButtonKind, CONTROL_HEIGHT, Palette, button, semibold, workspace_gutter};
 use crate::worker::{Change, Request, Worker};
 
@@ -21,6 +22,8 @@ pub struct Home {
     snapshot: Option<Snapshot>,
     selected: BTreeSet<usize>,
     delete_dialog: Option<DeleteDialog>,
+    search_dialog: SearchDialog,
+    connect_button: Option<egui::Id>,
     restore_focus: Option<egui::Id>,
     pending: Option<Text>,
     status: Notice,
@@ -100,6 +103,8 @@ impl Home {
             snapshot: None,
             selected: BTreeSet::new(),
             delete_dialog: None,
+            search_dialog: SearchDialog::default(),
+            connect_button: None,
             restore_focus: None,
             pending: None,
             status: Notice::None,
@@ -157,7 +162,7 @@ impl Home {
                         None
                     }
                     Err(error) => {
-                        // Keep the AppID available for refresh, discarding the stale listing.
+                        // Keep the App ID available for refresh, discarding the stale listing.
                         if let Some(snapshot) = &mut self.snapshot {
                             snapshot.files.clear();
                             snapshot.quota = None;
@@ -204,10 +209,42 @@ impl Home {
                     if input.changed() {
                         self.invalid_app_id = false;
                     }
-                    let entered =
-                        input.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
-                    if button(ui, colors, ButtonKind::Primary, locale.text(text::CONNECT)).clicked()
-                        || entered
+                    let entered = input.enabled()
+                        && input.lost_focus()
+                        && ui.input(|input| {
+                            input.events.iter().any(|event| {
+                                matches!(
+                                    event,
+                                    egui::Event::Key {
+                                        key: egui::Key::Enter,
+                                        pressed: true,
+                                        repeat: false,
+                                        ..
+                                    }
+                                )
+                            })
+                        });
+                    let connect =
+                        button(ui, colors, ButtonKind::Primary, locale.text(text::CONNECT));
+                    self.connect_button = Some(connect.id);
+                    // Holding the key that chose a search result must not also connect.
+                    let repeating_activation = connect.has_focus()
+                        && ui.input(|input| {
+                            input.events.iter().any(|event| {
+                                matches!(
+                                    event,
+                                    egui::Event::Key {
+                                        key: egui::Key::Enter | egui::Key::Space,
+                                        pressed: true,
+                                        repeat: true,
+                                        ..
+                                    }
+                                )
+                            })
+                        });
+                    if entered
+                        || connect.clicked_by(egui::PointerButton::Primary)
+                        || (connect.clicked() && !repeating_activation)
                     {
                         if let Some(app_id) = parse_app_id(&self.input) {
                             self.invalid_app_id = false;
@@ -216,6 +253,15 @@ impl Home {
                             self.invalid_app_id = true;
                             input.request_focus();
                         }
+                    }
+                    let find = button(
+                        ui,
+                        colors,
+                        ButtonKind::Secondary,
+                        locale.text(text::FIND_GAME),
+                    );
+                    if find.clicked() {
+                        self.search_dialog.open(find.id);
                     }
                     if self.snapshot.is_some()
                         && button(ui, colors, ButtonKind::Ghost, locale.text(text::DISCONNECT))
@@ -235,10 +281,11 @@ impl Home {
                 if self.invalid_app_id {
                     ui.colored_label(colors.danger, locale.text(text::INVALID_APP_ID));
                 } else {
-                    ui.label(
+                    ui.hyperlink_to(
                         RichText::new(locale.text(text::APP_ID_HELP))
                             .small()
-                            .color(colors.secondary_text),
+                            .underline(),
+                        "https://steamdb.info/",
                     );
                 }
             });
@@ -308,9 +355,8 @@ impl Home {
                 ui.set_width(432.0);
                 ui.label(semibold(locale.text(text::DELETE_CONFIRMATION)).size(24.0));
                 ui.label(format!(
-                    "{} · {} {}",
+                    "{} · App ID {}",
                     locale.files(self.selected.len()),
-                    locale.choose("App ID", "AppID"),
                     snapshot.app_id
                 ));
                 ui.label(locale.text(text::DELETE_EXPLANATION));
@@ -433,11 +479,12 @@ impl Home {
 
 impl Home {
     pub fn dialog_is_open(&self) -> bool {
-        self.delete_dialog.is_some()
+        self.delete_dialog.is_some() || self.search_dialog.is_open()
     }
 
     pub fn poll(&mut self, ctx: &Context) {
         self.receive();
+        self.search_dialog.poll();
         if self.pending.is_some() && ctx.input(|input| input.viewport().close_requested()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
@@ -466,12 +513,9 @@ impl Home {
                     });
                 });
                 ui.add_space(8.0);
-                ui.add_enabled_ui(
-                    self.pending.is_none() && self.delete_dialog.is_none(),
-                    |ui| {
-                        self.connection_controls(ui, colors, locale, if compact { 12 } else { 16 });
-                    },
-                );
+                ui.add_enabled_ui(self.pending.is_none() && !self.dialog_is_open(), |ui| {
+                    self.connection_controls(ui, colors, locale, if compact { 12 } else { 16 });
+                });
                 if self
                     .snapshot
                     .as_ref()
@@ -482,19 +526,16 @@ impl Home {
                 ui.add_space(if compact { 8.0 } else { 16.0 });
                 ui.scope(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    ui.add_enabled_ui(
-                        self.pending.is_none() && self.delete_dialog.is_none(),
-                        |ui| {
-                            self.file_toolbar(ui, frame, colors, locale);
-                            files::table(
-                                ui,
-                                colors,
-                                locale,
-                                self.snapshot.as_ref(),
-                                &mut self.selected,
-                            );
-                        },
-                    );
+                    ui.add_enabled_ui(self.pending.is_none() && !self.dialog_is_open(), |ui| {
+                        self.file_toolbar(ui, frame, colors, locale);
+                        files::table(
+                            ui,
+                            colors,
+                            locale,
+                            self.snapshot.as_ref(),
+                            &mut self.selected,
+                        );
+                    });
                 });
             });
         if let Some(opener) = self.restore_focus.take() {
@@ -503,6 +544,17 @@ impl Home {
             ctx.request_repaint();
         }
         self.show_delete_dialog(ctx, colors, locale);
+        if let Some(action) = self.search_dialog.show(ctx, colors, locale) {
+            self.restore_focus = match action {
+                SearchAction::Close(opener) => Some(opener),
+                SearchAction::Choose(id) => {
+                    self.input = id.to_string();
+                    self.invalid_app_id = false;
+                    self.connect_button
+                }
+            };
+            ctx.request_repaint();
+        }
     }
 }
 
@@ -525,5 +577,47 @@ impl Home {
         ui.label(RichText::new(label).small().color(colors.secondary_text));
         let (dot_rect, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
         ui.painter().circle_filled(dot_rect.center(), 3.0, dot);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn holding_enter_during_focus_transfer_does_not_activate_connect() {
+        let ctx = Context::default();
+        crate::ui::theme::configure(&ctx);
+        let colors = Palette::for_theme(egui::Theme::Dark);
+        let mut home = Home::new(Worker::start(ctx.clone()).unwrap());
+        let render = |home: &mut Home, events| {
+            let _ = ctx.run(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        home.connection_controls(ui, &colors, Locale::English, 16);
+                    });
+                },
+            );
+        };
+        let enter = |pressed| egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+
+        render(&mut home, vec![enter(true)]);
+        ctx.memory_mut(|memory| memory.request_focus(home.connect_button.unwrap()));
+        render(&mut home, vec![enter(true)]);
+        assert!(!home.invalid_app_id);
+
+        render(&mut home, vec![enter(false)]);
+        render(&mut home, vec![enter(true)]);
+        assert!(home.invalid_app_id);
     }
 }
