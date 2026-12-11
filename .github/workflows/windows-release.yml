@@ -114,4 +114,4 @@ jobs:
           fi
           gh release create "$tag" "${base}.msi" "${base}-Setup.exe" \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Defalt's Steam Cloud Manager $VERSION" --generate-notes
+            --title "$VERSION" --generate-notes
