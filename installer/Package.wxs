@@ -1,0 +1,38 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Defalt's Steam Cloud Manager" Manufacturer="Defalt"
+           Version="$(var.Version)" UpgradeCode="0C3CD4EF-A06A-4B90-8F72-1E73E4A86989"
+           Scope="perMachine" InstallerVersion="500">
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/0xDefalt/steam-cloud-manager" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Defalt's Steam Cloud Manager">
+        <Component Id="Application" Guid="*">
+          <File Id="AppExe" Source="$(var.Payload)\defalts-steam-cloud-manager.exe" KeyPath="yes">
+            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder"
+                      Name="Defalt's Steam Cloud Manager" WorkingDirectory="INSTALLFOLDER" Advertise="yes" />
+          </File>
+        </Component>
+        <Component Id="Steamworks" Guid="*">
+          <File Source="$(var.Payload)\steam_api64.dll" KeyPath="yes" />
+        </Component>
+        <Component Id="ProjectLicense" Guid="*">
+          <File Source="$(var.Payload)\LICENSE.txt" KeyPath="yes" />
+        </Component>
+        <Component Id="FontLicense" Guid="*">
+          <File Source="$(var.Payload)\IBM-Plex-OFL.txt" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="ApplicationFeature" Title="Defalt's Steam Cloud Manager" Level="1">
+      <ComponentRef Id="Application" />
+      <ComponentRef Id="Steamworks" />
+      <ComponentRef Id="ProjectLicense" />
+      <ComponentRef Id="FontLicense" />
+    </Feature>
+  </Package>
+</Wix>

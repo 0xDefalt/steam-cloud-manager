@@ -1,0 +1,12 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <Bundle Name="Defalt's Steam Cloud Manager" Manufacturer="Defalt"
+          Version="$(var.Version)" UpgradeCode="536AB74F-1E28-42D5-BE7C-E016C6C6FEA1">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="" />
+    </BootstrapperApplication>
+    <Chain>
+      <MsiPackage SourceFile="$(var.MsiPath)" Compressed="yes" />
+    </Chain>
+  </Bundle>
+</Wix>

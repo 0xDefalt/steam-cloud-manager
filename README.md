@@ -25,6 +25,14 @@ cargo build --release --locked
 
 O executável gerado é `target\release\defalts-steam-cloud-manager.exe`. Ao executá-lo diretamente, mantenha `steam_api64.dll` ao lado dele. O Cargo encontra essa biblioteca durante `cargo run`. Para localizar a DLL preparada pelo `steamworks-sys`, execute `Get-ChildItem target\release\build -Recurse -Filter steam_api64.dll`.
 
+## Releases para Windows
+
+O workflow [Windows installers](.github/workflows/windows-release.yml) roda a cada push na `main`. Ele testa o aplicativo e gera dois instaladores Windows x64 com WiX, um `.msi` e um `-Setup.exe` que contém o mesmo MSI. Ambos incluem `steam_api64.dll` e criam um atalho no menu Iniciar. Os instaladores são para todos os usuários do computador e usam as permissões de instalação do Windows.
+
+A versão vem de `Cargo.toml` e deve estar refletida em `Cargo.lock`. A primeira publicação será `v1.0.0`. Para publicar outra, aumente a versão e envie a mudança para a `main`. Pushes com a mesma versão ainda produzem os instaladores na aba **Actions**. O workflow preserva os arquivos de uma release já publicada.
+
+Os instaladores gerados pelo workflow são distribuídos sem assinatura digital.
+
 ## Referências
 
 - [Steam Cloud File Manager Lite de GMMan](https://github.com/GMMan/SteamCloudFileManagerLite), referência para o fluxo de conexão, listagem, download e exclusão.

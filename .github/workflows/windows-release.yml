@@ -1,0 +1,117 @@
+name: Windows installers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  queue: max
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      RUSTUP_TOOLCHAIN: '1.100.1'
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
+      DOTNET_ROLL_FORWARD: Major
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and test the Windows x64 application
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target x86_64-pc-windows-msvc
+          cargo test --locked --target x86_64-pc-windows-msvc
+          cargo build --locked --release --target x86_64-pc-windows-msvc
+      - name: Package the MSI and EXE
+        id: package
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tools = Join-Path $env:RUNNER_TEMP 'wix'
+          dotnet tool install --tool-path $tools wix --version 6.0.2
+          $wix = Join-Path $tools 'wix.exe'
+          & $wix extension add -g WixToolset.BootstrapperApplications.wixext/6.0.2
+          ./installer/Build.ps1 -ReleaseDirectory target/x86_64-pc-windows-msvc/release -Wix $wix
+          $metadata = cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+          $version = ($metadata.packages | Where-Object name -eq 'defalts-steam-cloud-manager').version
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        id: upload
+        with:
+          name: windows-x64-installers-${{ github.run_attempt }}
+          path: |
+            target/installers/*.msi
+            target/installers/*-Setup.exe
+          if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: installers
+          merge-multiple: true
+      - name: Publish a new Cargo version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION}"
+          base="installers/Defalts-Steam-Cloud-Manager-${VERSION}-Windows-x64"
+          test -s "${base}.msi"
+          test -s "${base}-Setup.exe"
+
+          releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | [.tag_name, .draft] | @tsv')
+          if grep -Fxq "$tag"$'\tfalse' <<< "$releases"; then
+            echo "$tag is already published. The installers are available as workflow artifacts."
+            exit 0
+          fi
+          if grep -Fxq "$tag"$'\ttrue' <<< "$releases"; then
+            echo "::error::A draft for $tag already exists. Review it before publishing."
+            exit 1
+          fi
+
+          repository="repos/${GITHUB_REPOSITORY}"
+          ref="${repository}/git/ref/tags/${tag}"
+          object='.object | "\(.type) \(.sha)"'
+          if ! resolved=$(gh api "$ref" --jq "$object" 2>/dev/null); then
+            if gh api --method POST "${repository}/git/refs" \
+              -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --silent; then
+              resolved="commit $GITHUB_SHA"
+            else
+              resolved=$(gh api "$ref" --jq "$object")
+            fi
+          fi
+
+          read -r object_type object_sha <<< "$resolved"
+          while [[ $object_type == tag ]]; do
+            resolved=$(gh api "${repository}/git/tags/${object_sha}" --jq "$object")
+            read -r object_type object_sha <<< "$resolved"
+          done
+          if [[ $object_type != commit || $object_sha != "$GITHUB_SHA" ]]; then
+            echo "::error::The existing tag $tag points to a different commit."
+            exit 1
+          fi
+          gh release create "$tag" "${base}.msi" "${base}-Setup.exe" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Defalt's Steam Cloud Manager $VERSION" --generate-notes
