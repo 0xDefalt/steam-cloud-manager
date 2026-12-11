@@ -16,13 +16,14 @@
 
 ## Features
 
-- **Connect by App ID** using your signed-in Steam desktop client.
+- **Find a game by name** in the Steam Store and select it to fill in the App ID.
+- **Connect by App ID** using your signed-in Steam desktop client. You can also enter the ID manually.
 - **Browse files** by name, size, last modified date, and cloud status. The app also displays the storage quota used.
 - **Download a local copy** to a folder of your choice.
 - **Delete files in batches** with a confirmation dialog that lists the selected files.
 - **Choose your language and theme** in Settings. The app supports English and Brazilian Portuguese, with Catppuccin Latte for light mode and Mocha for dark mode. English is the default, and preferences are saved between sessions.
 
-**Getting started.** Download the `.exe` or `.msi` installer from the [latest release](https://github.com/0xDefalt/steam-cloud-manager/releases/latest). Open Steam and sign in, then enter the game's App ID on **Home** and select **Connect**. The App ID is the number immediately after `/app/` in the game's Steam Store URL.
+**Getting started.** Download the `.exe` or `.msi` installer from the [latest release](https://github.com/0xDefalt/steam-cloud-manager/releases/latest). Open Steam and sign in. On **Home**, select **Find by name**, search for the game, and select a result. Click **Connect** to open its Steam Cloud files. You can also enter the App ID manually using the number immediately after `/app/` in the game's Steam Store URL.
 
 **Cloud sync.** Steam removes local copies of deleted files and propagates the deletion during synchronization. The file list shows what the game exposes through `ISteamRemoteStorage`. Saves synced only through Steam Auto-Cloud may be missing from the app's list. You can check them on your [Steam account storage page](https://store.steampowered.com/account/remotestorage). [Steam Cloud documentation](https://partner.steamgames.com/doc/features/cloud)
 

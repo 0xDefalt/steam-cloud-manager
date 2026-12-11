@@ -49,7 +49,7 @@ impl Locale {
 
         match error {
             E::Initialization { app_id, source } => {
-                let summary = self.choose("Could not connect to App ID", "Falha ao conectar ao AppID");
+                let summary = self.choose("Could not connect to App ID", "Falha ao conectar ao App ID");
                 let reason = match source {
                     SteamAPIInitError::NoSteamClient(_) => self.choose("Open Steam and sign in.", "Abra a Steam e entre na sua conta."),
                     SteamAPIInitError::VersionMismatch(_) => self.choose("Update Steam and try again.", "Atualize a Steam e tente novamente."),
@@ -59,11 +59,11 @@ impl Locale {
             }
             E::WrongApp { requested, actual } => match self {
                 Self::English => format!("Steam opened App ID {actual} instead of {requested}. Check the working folder for steam_appid.txt."),
-                Self::PortugueseBrazil => format!("A Steam abriu o AppID {actual} em vez de {requested}. Verifique se há um steam_appid.txt na pasta de execução."),
+                Self::PortugueseBrazil => format!("A Steam abriu o App ID {actual} em vez de {requested}. Verifique se há um steam_appid.txt na pasta de execução."),
             }.into(),
             E::MissingLicense(app_id) => match self {
                 Self::English => format!("The signed-in account does not have a license for App ID {app_id}."),
-                Self::PortugueseBrazil => format!("A conta ativa não tem licença para o AppID {app_id}."),
+                Self::PortugueseBrazil => format!("A conta ativa não tem licença para o App ID {app_id}."),
             }.into(),
             E::Save { path, source } => {
                 let summary = self.choose("Could not save", "Não foi possível salvar");
@@ -86,7 +86,7 @@ impl Locale {
             E::SessionChanged => localized("The Steam session changed or went offline. Connect again.", "A sessão da Steam mudou ou ficou offline. Conecte novamente."),
             E::InvalidName => localized("The filename is invalid.", "O nome do arquivo é inválido."),
             E::FileChanged => localized("The file changed or was removed. Refresh the list before trying again.", "O arquivo mudou ou foi removido. Atualize a lista antes de tentar novamente."),
-            E::NotConnected => localized("Connect to an App ID first.", "Conecte-se a um AppID primeiro."),
+            E::NotConnected => localized("Connect to an App ID first.", "Conecte-se a um App ID primeiro."),
         }
     }
 }
@@ -106,17 +106,30 @@ pub mod text {
     pub const DARK: Text = Text("Dark", "Escuro");
     pub const LANGUAGE: Text = Text("Language", "Idioma");
     pub const CLOUD_FILES: Text = Text("Cloud files", "Arquivos na nuvem");
-    pub const APP_ID: Text = Text("Game App ID", "AppID do jogo");
+    pub const APP_ID: Text = Text("Game App ID", "App ID do jogo");
     pub const APP_ID_EXAMPLE: Text = Text("e.g. 632360", "Ex. 632360");
     pub const APP_ID_HELP: Text = Text(
-        "The App ID is the number after /app/ in the Steam Store URL.",
-        "O AppID é o número após /app/ no link da loja Steam.",
+        "Find the game's App ID on SteamDB.",
+        "Encontre o App ID do jogo no SteamDB.",
     );
     pub const INVALID_APP_ID: Text = Text(
         "Enter a numeric App ID greater than zero.",
-        "Informe um AppID numérico maior que zero.",
+        "Informe um App ID numérico maior que zero.",
     );
     pub const CONNECT: Text = Text("Connect", "Conectar");
+    pub const FIND_GAME: Text = Text("Find by name", "Buscar por nome");
+    pub const STORE_SEARCH_TITLE: Text = Text("Find a game on Steam", "Buscar um jogo na Steam");
+    pub const GAME_NAME_EXAMPLE: Text = Text("e.g. Portal 2", "Ex. Portal 2");
+    pub const SEARCH: Text = Text("Search", "Buscar");
+    pub const SEARCHING_STORE: Text = Text("Searching the Steam Store…", "Buscando na Loja Steam…");
+    pub const STORE_NO_RESULTS: Text = Text(
+        "No games found. Try a different name.",
+        "Nenhum jogo encontrado. Tente outro nome.",
+    );
+    pub const STORE_SEARCH_FAILED: Text = Text(
+        "Could not search the Steam Store. Try again.",
+        "Não foi possível buscar na Loja Steam. Tente novamente.",
+    );
     pub const DISCONNECT: Text = Text("Disconnect", "Desconectar");
     pub const CONNECTING: Text = Text("Connecting to Steam…", "Conectando à Steam…");
     pub const DISCONNECTING: Text = Text("Ending the session…", "Encerrando sessão…");
@@ -147,8 +160,8 @@ pub mod text {
     );
     pub const CONNECT_GAME: Text = Text("Connect to a game", "Conecte um jogo");
     pub const CONNECT_GAME_HELP: Text = Text(
-        "Enter its App ID to see the saves available in Steam Cloud.",
-        "Insira o AppID para consultar os saves disponíveis na Steam Cloud.",
+        "Find a game by name or enter its App ID to see its Steam Cloud saves.",
+        "Busque um jogo pelo nome ou informe seu App ID para ver os saves da Steam Cloud.",
     );
     pub const DOWNLOAD: Text = Text("Download file", "Baixar arquivo");
     pub const DOWNLOADING: Text = Text("Downloading file…", "Baixando arquivo…");
@@ -212,7 +225,7 @@ mod tests {
         );
         assert_eq!(
             Locale::PortugueseBrazil.cloud_error(&error),
-            "Falha ao conectar ao AppID 480. Abra a Steam e entre na sua conta."
+            "Falha ao conectar ao App ID 480. Abra a Steam e entre na sua conta."
         );
     }
 }

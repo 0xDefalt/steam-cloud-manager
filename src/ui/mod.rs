@@ -1,5 +1,6 @@
 pub mod files;
 pub mod home;
+mod search;
 pub mod settings;
 pub mod shell;
 pub mod theme;
