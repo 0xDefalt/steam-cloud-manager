@@ -209,12 +209,43 @@ impl Home {
                     if input.changed() {
                         self.invalid_app_id = false;
                     }
-                    let entered =
-                        input.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+                    let entered = input.enabled()
+                        && input.lost_focus()
+                        && ui.input(|input| {
+                            input.events.iter().any(|event| {
+                                matches!(
+                                    event,
+                                    egui::Event::Key {
+                                        key: egui::Key::Enter,
+                                        pressed: true,
+                                        repeat: false,
+                                        ..
+                                    }
+                                )
+                            })
+                        });
                     let connect =
                         button(ui, colors, ButtonKind::Primary, locale.text(text::CONNECT));
                     self.connect_button = Some(connect.id);
-                    if connect.clicked() || entered {
+                    // Holding the key that chose a search result must not also connect.
+                    let repeating_activation = connect.has_focus()
+                        && ui.input(|input| {
+                            input.events.iter().any(|event| {
+                                matches!(
+                                    event,
+                                    egui::Event::Key {
+                                        key: egui::Key::Enter | egui::Key::Space,
+                                        pressed: true,
+                                        repeat: true,
+                                        ..
+                                    }
+                                )
+                            })
+                        });
+                    if entered
+                        || connect.clicked_by(egui::PointerButton::Primary)
+                        || (connect.clicked() && !repeating_activation)
+                    {
                         if let Some(app_id) = parse_app_id(&self.input) {
                             self.invalid_app_id = false;
                             self.submit(Request::Connect(app_id), text::CONNECTING);
@@ -546,5 +577,47 @@ impl Home {
         ui.label(RichText::new(label).small().color(colors.secondary_text));
         let (dot_rect, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
         ui.painter().circle_filled(dot_rect.center(), 3.0, dot);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn holding_enter_during_focus_transfer_does_not_activate_connect() {
+        let ctx = Context::default();
+        crate::ui::theme::configure(&ctx);
+        let colors = Palette::for_theme(egui::Theme::Dark);
+        let mut home = Home::new(Worker::start(ctx.clone()).unwrap());
+        let render = |home: &mut Home, events| {
+            let _ = ctx.run(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        home.connection_controls(ui, &colors, Locale::English, 16);
+                    });
+                },
+            );
+        };
+        let enter = |pressed| egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+
+        render(&mut home, vec![enter(true)]);
+        ctx.memory_mut(|memory| memory.request_focus(home.connect_button.unwrap()));
+        render(&mut home, vec![enter(true)]);
+        assert!(!home.invalid_app_id);
+
+        render(&mut home, vec![enter(false)]);
+        render(&mut home, vec![enter(true)]);
+        assert!(home.invalid_app_id);
     }
 }
