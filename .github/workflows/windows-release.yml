@@ -52,8 +52,8 @@ jobs:
         with:
           name: windows-x64-installers-${{ github.run_attempt }}
           path: |
-            target/installers/*.msi
-            target/installers/*-Setup.exe
+            target/installers/*-setup.msi
+            target/installers/*-setup.exe
           if-no-files-found: error
 
   publish:
@@ -77,9 +77,9 @@ jobs:
         run: |
           set -euo pipefail
           tag="v${VERSION}"
-          base="installers/Defalts-Steam-Cloud-Manager-${VERSION}-Windows-x64"
+          base="installers/defalts-steam-cloud-manager-${VERSION}-setup"
           test -s "${base}.msi"
-          test -s "${base}-Setup.exe"
+          test -s "${base}.exe"
 
           releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | [.tag_name, .draft] | @tsv')
           if grep -Fxq "$tag"$'\tfalse' <<< "$releases"; then
@@ -112,6 +112,6 @@ jobs:
             echo "::error::The existing tag $tag points to a different commit."
             exit 1
           fi
-          gh release create "$tag" "${base}.msi" "${base}-Setup.exe" \
+          gh release create "$tag" "${base}.msi" "${base}.exe" \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$VERSION" --generate-notes

@@ -1,41 +1,55 @@
+<div align="center">
+
 # Defalt's Steam Cloud Manager
 
-Aplicativo desktop em Rust para listar, baixar e excluir arquivos da Steam Cloud por AppID. Esta versão é para Windows de 64 bits.
+**Defalt's Steam Cloud Manager is an open-source desktop app for Windows x64. Built in Rust, it lets you list, download, and delete Steam Cloud files by game App ID.**
 
-O aplicativo abre em inglês por padrão. No menu lateral, abra **Settings** e escolha **English** ou **Português (Brasil)**. Em **Theme**, escolha **Light** para Catppuccin Latte ou **Dark** para Catppuccin Mocha. As escolhas são salvas para a próxima abertura.
+[![Release](https://img.shields.io/github/v/release/0xDefalt/steam-cloud-manager)](https://github.com/0xDefalt/steam-cloud-manager/releases/latest)
+[![Build Windows](https://github.com/0xDefalt/steam-cloud-manager/actions/workflows/windows-release.yml/badge.svg?branch=main)](https://github.com/0xDefalt/steam-cloud-manager/actions/workflows/windows-release.yml)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## Como usar
+[**Download for Windows x64**](https://github.com/0xDefalt/steam-cloud-manager/releases/latest)
 
-1. Abra a Steam, entre na sua conta e deixe a sincronização do jogo terminar. Feche o jogo antes de gerenciar os arquivos.
-2. Na tela **Home** (**Início**), informe o AppID do jogo e clique em **Connect** (**Conectar**). Você encontra o número na URL do jogo na loja Steam, logo após `/app/`.
-3. Use **Refresh** (**Atualizar**) para recarregar a lista. Marque um arquivo e clique em **Download file** (**Baixar arquivo**) para salvar uma cópia local.
-4. Para excluir, marque um ou mais arquivos e confirme em **Delete files** (**Excluir arquivos**). A Steam remove a cópia local e propaga a exclusão durante a sincronização. Use **Disconnect** (**Desconectar**) ao terminar e confira a sincronização no cliente Steam.
+<img src="docs/screenshots/home.jpg" width="900" alt="Home screen in the Mocha theme with sidebar navigation, the App ID field, and the Steam Cloud file table">
 
-O aplicativo usa a sessão Steam já aberta no Windows. A lista contém os arquivos que o jogo expõe pela interface `ISteamRemoteStorage`. Saves que o jogo sincroniza apenas pelo Steam Auto-Cloud podem ficar fora da lista. Esses arquivos podem ser consultados na [página de armazenamento da conta Steam](https://store.steampowered.com/account/remotestorage).
+</div>
 
-## Compilar
+## Features
 
-Use Rust estável para Windows x64. Com o alvo padrão `x86_64-pc-windows-msvc`, instale as ferramentas C++ do Visual Studio e o Windows SDK.
+- **Connect by App ID** using your signed-in Steam desktop client.
+- **Browse files** by name, size, last modified date, and cloud status. The app also displays the storage quota used.
+- **Download a local copy** to a folder of your choice.
+- **Delete files in batches** with a confirmation dialog that lists the selected files.
+- **Choose your language and theme** in Settings. The app supports English and Brazilian Portuguese, with Catppuccin Latte for light mode and Mocha for dark mode. English is the default, and preferences are saved between sessions.
+
+**Getting started.** Download the `.exe` or `.msi` installer from the [latest release](https://github.com/0xDefalt/steam-cloud-manager/releases/latest). Open Steam and sign in, then enter the game's App ID on **Home** and select **Connect**. The App ID is the number immediately after `/app/` in the game's Steam Store URL.
+
+**Cloud sync.** Steam removes local copies of deleted files and propagates the deletion during synchronization. The file list shows what the game exposes through `ISteamRemoteStorage`. Saves synced only through Steam Auto-Cloud may be missing from the app's list. You can check them on your [Steam account storage page](https://store.steampowered.com/account/remotestorage). [Steam Cloud documentation](https://partner.steamgames.com/doc/features/cloud)
+
+## Build from source
+
+To build on Windows x64, install Git, stable Rust with the `x86_64-pc-windows-msvc` target, the Visual Studio C++ Build Tools, and the Windows SDK. The interface uses `eframe` and `egui`, and the app accesses Steam Cloud through `steamworks`.
 
 ```powershell
+git clone https://github.com/0xDefalt/steam-cloud-manager.git
+cd steam-cloud-manager
 cargo run --locked
 cargo test --locked
 cargo build --release --locked
 ```
 
-O executável gerado é `target\release\defalts-steam-cloud-manager.exe`. Ao executá-lo diretamente, mantenha `steam_api64.dll` ao lado dele. O Cargo encontra essa biblioteca durante `cargo run`. Para localizar a DLL preparada pelo `steamworks-sys`, execute `Get-ChildItem target\release\build -Recurse -Filter steam_api64.dll`.
+The executable is written to `target/release/defalts-steam-cloud-manager.exe`. To launch it directly, place `steam_api64.dll` alongside it. Run `Get-ChildItem target/release/build -Recurse -Filter steam_api64.dll` to find the copy produced by the build.
 
-## Releases para Windows
+The [Windows installers workflow](.github/workflows/windows-release.yml) tests and packages the app on each push to `main`. A new version in `Cargo.toml` and `Cargo.lock` publishes two unsigned installers named `defalts-steam-cloud-manager-<version>-setup.msi` and `defalts-steam-cloud-manager-<version>-setup.exe`.
 
-O workflow [Windows installers](.github/workflows/windows-release.yml) roda a cada push na `main`. Ele testa o aplicativo e gera dois instaladores Windows x64 com WiX, um `.msi` e um `-Setup.exe` que contém o mesmo MSI. Ambos incluem `steam_api64.dll` e criam um atalho no menu Iniciar. Os instaladores são para todos os usuários do computador e usam as permissões de instalação do Windows.
+## Contributors
 
-A versão vem de `Cargo.toml` e deve estar refletida em `Cargo.lock`. A primeira publicação será `v1.0.0`. Para publicar outra, aumente a versão e envie a mudança para a `main`. Pushes com a mesma versão ainda produzem os instaladores na aba **Actions**. O workflow preserva os arquivos de uma release já publicada.
+<a href="https://github.com/0xDefalt/steam-cloud-manager/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=0xDefalt/steam-cloud-manager" alt="Defalt's Steam Cloud Manager contributors">
+</a>
 
-Os instaladores gerados pelo workflow são distribuídos sem assinatura digital.
+To suggest an improvement or report a bug, open an [issue](https://github.com/0xDefalt/steam-cloud-manager/issues). For game-specific issues, include the app version, the App ID, and steps to reproduce the problem.
 
-## Referências
+## License
 
-- [Steam Cloud File Manager Lite de GMMan](https://github.com/GMMan/SteamCloudFileManagerLite), referência para o fluxo de conexão, listagem, download e exclusão.
-- [Documentação da Steam Cloud](https://partner.steamgames.com/doc/features/cloud) e [API ISteamRemoteStorage](https://partner.steamgames.com/doc/api/ISteamRemoteStorage).
-- [Carbon Design System](https://carbondesignsystem.com/) e [paleta Catppuccin](https://catppuccin.com/palette/), aplicados aos controles nativos em Rust.
-- [IBM Plex Sans](https://github.com/IBM/plex), distribuída sob a SIL Open Font License. O arquivo `IBM-Plex-OFL.txt` acompanha o ZIP e o código-fonte em `assets/fonts/`.
+This project is licensed under the [MIT License](LICENSE).

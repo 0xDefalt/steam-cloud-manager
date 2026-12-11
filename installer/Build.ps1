@@ -36,9 +36,9 @@ Copy-Item -LiteralPath (Join-Path $release 'defalts-steam-cloud-manager.exe'), $
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $payload 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'assets/fonts/IBM-Plex-OFL.txt') -Destination $payload
 
-$name = "Defalts-Steam-Cloud-Manager-$version-Windows-x64"
+$name = "defalts-steam-cloud-manager-$version-setup"
 $msi = Join-Path $output "$name.msi"
-$exe = Join-Path $output "$name-Setup.exe"
+$exe = Join-Path $output "$name.exe"
 Invoke-Wix build (Join-Path $PSScriptRoot 'Package.wxs') -arch x64 -d "Version=$version" -d "Payload=$payload" -o $msi
 Invoke-Wix build (Join-Path $PSScriptRoot 'Bundle.wxs') -arch x64 -ext $BalExtension -d "Version=$version" -d "MsiPath=$msi" -o $exe
 Get-Item -LiteralPath $msi, $exe
