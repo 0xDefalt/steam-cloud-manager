@@ -6,8 +6,10 @@ use egui_extras::{Column, TableBuilder};
 
 use crate::cloud::Snapshot;
 use crate::i18n::{Locale, text};
-use crate::ui::cloud_icon;
-use crate::ui::theme::{ButtonKind, CONTROL_HEIGHT, Palette, ROW_HEIGHT, button, semibold};
+use crate::ui::storage_mark;
+use crate::ui::theme::{
+    ButtonKind, CONTROL_HEIGHT, Palette, ROW_HEIGHT, button, control_corners, semibold,
+};
 
 pub enum FileAction {
     Refresh,
@@ -24,21 +26,15 @@ pub fn toolbar(
     selected: usize,
 ) -> Option<FileAction> {
     Frame::new()
-        .fill(if selected > 0 {
-            colors.selected
-        } else {
-            colors.layer
-        })
-        .stroke(colors.stroke())
-        .inner_margin(egui::Margin::symmetric(16, 8))
+        .inner_margin(egui::Margin::symmetric(20, 10))
         .show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 if selected == 0 {
-                    ui.label(semibold(locale.text(text::FILES)).size(20.0));
+                    ui.heading(semibold(locale.text(text::FILES)).size(18.0));
                     if let Some(snapshot) = snapshot {
                         let count = snapshot.files.len();
                         ui.label(
-                            RichText::new(locale.files(count))
+                            semibold(locale.files(count))
                                 .small()
                                 .color(colors.secondary_text),
                         );
@@ -46,7 +42,12 @@ pub fn toolbar(
                     return ui
                         .with_layout(Layout::right_to_left(Align::Center), |ui| {
                             ui.add_enabled_ui(snapshot.is_some(), |ui| {
-                                button(ui, colors, ButtonKind::Ghost, locale.text(text::REFRESH))
+                                button(
+                                    ui,
+                                    colors,
+                                    ButtonKind::Secondary,
+                                    locale.text(text::REFRESH),
+                                )
                             })
                             .inner
                             .clicked()
@@ -128,20 +129,23 @@ pub fn table(
     let min_height = ui.available_height();
     let compact = ui.available_width() < 540.0;
     let show_modified = ui.available_width() >= 430.0;
+    let heading_fill = colors.background.lerp_to_gamma(colors.header, 0.45);
     Frame::new()
-        .fill(colors.layer)
-        .stroke(colors.stroke())
+        .inner_margin(egui::Margin::symmetric(1, 0))
         .show(ui, |ui| {
-            ui.set_min_height((min_height - 2.0).max(ROW_HEIGHT));
+            ui.set_min_height(min_height.max(ROW_HEIGHT));
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
+                control_corners(ui.visuals_mut(), 3);
                 ui.visuals_mut().selection.bg_fill = colors.selected;
                 ui.visuals_mut().widgets.hovered.weak_bg_fill = colors.hover;
+                ui.visuals_mut().faint_bg_color = colors.layer.lerp_to_gamma(colors.hover, 0.5);
                 let number_width = if compact { 88.0 } else { 104.0 };
                 let builder = TableBuilder::new(ui)
                     .id_salt(snapshot.map(|snapshot| snapshot.app_id))
                     .cell_layout(Layout::left_to_right(Align::Center))
                     .sense(Sense::hover())
+                    .striped(true)
                     .auto_shrink([false, files.is_empty()])
                     .min_scrolled_height(0.0)
                     .column(Column::exact(48.0))
@@ -156,7 +160,7 @@ pub fn table(
                     .column(Column::exact(number_width).clip(true))
                     .header(ROW_HEIGHT, |mut header| {
                         header.col(|ui| {
-                            ui.painter().rect_filled(ui.max_rect(), 0.0, colors.header);
+                            ui.painter().rect_filled(ui.max_rect(), 0.0, heading_fill);
                             ui.add_space(16.0);
                             let mut all_checked =
                                 !files.is_empty() && selected.len() == files.len();
@@ -196,9 +200,14 @@ pub fn table(
                         .map(|title| locale.text(title));
                         for title in titles {
                             header.col(|ui| {
-                                ui.painter().rect_filled(ui.max_rect(), 0.0, colors.header);
+                                ui.painter().rect_filled(ui.max_rect(), 0.0, heading_fill);
                                 ui.add_space(8.0);
-                                ui.add(Label::new(semibold(title)).truncate());
+                                ui.add(
+                                    Label::new(
+                                        semibold(title).small().color(colors.secondary_text),
+                                    )
+                                    .truncate(),
+                                );
                             });
                         }
                     })
@@ -242,16 +251,37 @@ pub fn table(
                                 }
                             });
                             row.col(|ui| {
-                                cell(ui, format_size(file.size as u64, locale));
+                                cell(
+                                    ui,
+                                    RichText::new(format_size(file.size as u64, locale))
+                                        .color(colors.secondary_text),
+                                );
                             });
                             if show_modified {
                                 row.col(|ui| {
-                                    cell(ui, &modified).on_hover_text(&modified);
+                                    cell(ui, RichText::new(&modified).color(colors.secondary_text))
+                                        .on_hover_text(&modified);
                                 });
                             }
                             row.col(|ui| {
-                                let status = if file.persisted { text::YES } else { text::NO };
-                                cell(ui, locale.text(status))
+                                ui.add_space(8.0);
+                                let (status, fill, ink) = if file.persisted {
+                                    (
+                                        text::YES,
+                                        colors.layer.lerp_to_gamma(colors.success, 0.10),
+                                        colors.success,
+                                    )
+                                } else {
+                                    (text::NO, colors.background, colors.secondary_text)
+                                };
+                                Frame::new()
+                                    .fill(fill)
+                                    .corner_radius(12)
+                                    .inner_margin(egui::Margin::symmetric(8, 2))
+                                    .show(ui, |ui| {
+                                        ui.label(semibold(locale.text(status)).small().color(ink))
+                                    })
+                                    .inner
                                     .on_hover_text(locale.text(text::PERSISTED_HELP));
                             });
                         });
@@ -276,15 +306,17 @@ fn empty_state(ui: &mut Ui, colors: &Palette, locale: Locale, connected: bool) {
         (text::CONNECT_GAME, text::CONNECT_GAME_HELP)
     };
     ui.vertical_centered(|ui| {
-        ui.add_space((ui.available_height() * 0.16).clamp(12.0, 52.0));
-        let (icon, _) = ui.allocate_exact_size(egui::vec2(48.0, 48.0), Sense::hover());
-        ui.painter().rect_filled(icon, 0.0, colors.selected);
-        cloud_icon(ui.painter(), icon.shrink(10.0), colors.focus);
-        ui.add_space(16.0);
-        ui.label(semibold(locale.text(title)).size(20.0));
+        ui.add_space(((ui.available_height() - 106.0) * 0.5).max(8.0));
+        let (icon, _) = ui.allocate_exact_size(egui::Vec2::splat(50.0), Sense::hover());
+        ui.painter().rect_filled(icon, 14, colors.selected);
+        ui.painter()
+            .rect_stroke(icon, 14, colors.stroke(), egui::StrokeKind::Inside);
+        storage_mark(ui.painter(), icon.shrink(11.0), colors.focus);
+        ui.add_space(12.0);
+        ui.heading(semibold(locale.text(title)).size(19.0));
         ui.add_space(6.0);
         ui.label(RichText::new(locale.text(description)).color(colors.secondary_text));
-        ui.add_space(16.0);
+        ui.add_space(8.0);
     });
 }
 

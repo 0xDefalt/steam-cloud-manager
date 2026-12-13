@@ -41,6 +41,8 @@ cargo build --release --locked
 
 The executable is written to `target/release/defalts-steam-cloud-manager.exe`. To launch it directly, place `steam_api64.dll` alongside it. Run `Get-ChildItem target/release/build -Recurse -Filter steam_api64.dll` to find the copy produced by the build.
 
+To build with the release typeface, run `$env:CABINET_GROTESK_DIR = ./installer/Prepare-Fonts.ps1` before running Cargo. The script obtains Cabinet Grotesk directly from Fontshare under the [ITF Free Font License](https://www.fontshare.com/licenses/itf-ffl). The supplied font files stay in the ignored `target` directory. Builds without that variable use the bundled Geist fonts and work offline once Cargo dependencies are cached.
+
 The [Windows installers workflow](.github/workflows/windows-release.yml) tests and packages the app on each push to `main`. A new version in `Cargo.toml` and `Cargo.lock` publishes two unsigned installers named `defalts-steam-cloud-manager-<version>-setup.msi` and `defalts-steam-cloud-manager-<version>-setup.exe`.
 
 ## Contributors

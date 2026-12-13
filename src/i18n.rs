@@ -106,6 +106,7 @@ pub mod text {
     pub const DARK: Text = Text("Dark", "Escuro");
     pub const LANGUAGE: Text = Text("Language", "Idioma");
     pub const CLOUD_FILES: Text = Text("Cloud files", "Arquivos na nuvem");
+    pub const STEAM_CONNECTION: Text = Text("Steam connection", "Conexão com a Steam");
     pub const APP_ID: Text = Text("Game App ID", "App ID do jogo");
     pub const APP_ID_EXAMPLE: Text = Text("e.g. 632360", "Ex. 632360");
     pub const APP_ID_HELP: Text = Text(
@@ -121,7 +122,6 @@ pub mod text {
     pub const STORE_SEARCH_TITLE: Text = Text("Find a game on Steam", "Buscar um jogo na Steam");
     pub const GAME_NAME_EXAMPLE: Text = Text("e.g. Portal 2", "Ex. Portal 2");
     pub const SEARCH: Text = Text("Search", "Buscar");
-    pub const SEARCHING_STORE: Text = Text("Searching the Steam Store…", "Buscando na Loja Steam…");
     pub const STORE_NO_RESULTS: Text = Text(
         "No games found. Try a different name.",
         "Nenhum jogo encontrado. Tente outro nome.",

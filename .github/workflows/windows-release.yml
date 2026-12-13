@@ -31,6 +31,7 @@ jobs:
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          $env:CABINET_GROTESK_DIR = ./installer/Prepare-Fonts.ps1
           rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target x86_64-pc-windows-msvc
           cargo test --locked --target x86_64-pc-windows-msvc
           cargo build --locked --release --target x86_64-pc-windows-msvc

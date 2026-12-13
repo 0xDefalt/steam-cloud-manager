@@ -3,8 +3,8 @@ use eframe::egui::{
 };
 
 use crate::i18n::{Locale, text};
-use crate::ui::cloud_icon;
-use crate::ui::theme::{GUTTER, Palette, semibold};
+use crate::ui::storage_mark;
+use crate::ui::theme::{Palette, semibold, workspace_gutter};
 
 #[derive(Clone, Copy, Default, Hash, PartialEq, Eq)]
 pub enum Screen {
@@ -28,13 +28,14 @@ pub fn header(ctx: &Context, colors: &Palette, title: &str) {
             Frame::new()
                 .fill(colors.shell)
                 .stroke(colors.stroke())
-                .inner_margin(Margin::symmetric(GUTTER, 8)),
+                .inner_margin(Margin::symmetric(workspace_gutter(ctx), 10)),
         )
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
-                let (mark, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
-                ui.painter().rect_filled(mark, 0.0, colors.accent);
-                cloud_icon(ui.painter(), mark.shrink(5.0), colors.on_accent);
+                ui.spacing_mut().item_spacing.x = 10.0;
+                let (mark, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+                ui.painter().rect_filled(mark, 8, colors.accent);
+                storage_mark(ui.painter(), mark.shrink(6.0), colors.on_accent);
                 ui.label(semibold(title).size(16.0));
             });
         });
@@ -65,15 +66,18 @@ pub fn navigation(
                 node.set_role(egui::accesskit::Role::Navigation);
                 node.set_label(locale.text(text::NAVIGATION));
             });
-            ui.add_space(16.0);
-            ui.add_enabled_ui(enabled, |ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                for screen in [Screen::Home, Screen::Settings] {
-                    if menu_item(ui, colors, screen, locale, screen == *active, compact) {
-                        *active = screen;
-                    }
-                }
-            });
+            Frame::new()
+                .inner_margin(Margin::symmetric(if compact { 6 } else { 12 }, 14))
+                .show(ui, |ui| {
+                    ui.add_enabled_ui(enabled, |ui| {
+                        ui.spacing_mut().item_spacing.y = 4.0;
+                        for screen in [Screen::Home, Screen::Settings] {
+                            if menu_item(ui, colors, screen, locale, screen == *active, compact) {
+                                *active = screen;
+                            }
+                        }
+                    });
+                });
         });
 }
 
@@ -99,7 +103,7 @@ fn menu_item(
     if response.hovered() || selected {
         ui.painter().rect_filled(
             rect,
-            0.0,
+            8,
             if selected {
                 colors.selected
             } else {
@@ -111,13 +115,11 @@ fn menu_item(
         ui.ctx().accesskit_node_builder(response.id, |node| {
             node.set_description(locale.text(text::CURRENT_PAGE));
         });
-        let indicator = Rect::from_min_size(rect.left_top(), Vec2::new(4.0, rect.height()));
-        ui.painter().rect_filled(indicator, 0.0, colors.focus);
     }
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect,
-            0.0,
+            8,
             Stroke::new(2.0_f32, colors.focus),
             egui::StrokeKind::Inside,
         );
@@ -132,18 +134,18 @@ fn menu_item(
             if compact {
                 rect.center().x
             } else {
-                rect.left() + 26.0
+                rect.left() + 18.0
             },
             rect.center().y,
         ),
         Vec2::splat(16.0),
     );
-    menu_icon(ui, icon, screen, ink);
+    menu_icon(ui, icon, screen, if selected { colors.focus } else { ink });
     let response = if compact {
         response.on_hover_text(label)
     } else {
         ui.painter().text(
-            Pos2::new(rect.left() + 46.0, rect.center().y),
+            Pos2::new(rect.left() + 36.0, rect.center().y),
             Align2::LEFT_CENTER,
             label,
             FontId::proportional(14.0),
@@ -157,35 +159,26 @@ fn menu_item(
 }
 
 fn menu_icon(ui: &Ui, rect: Rect, screen: Screen, ink: egui::Color32) {
-    let at = |x, y| rect.left_top() + Vec2::new(x, y);
     let stroke = Stroke::new(1.3_f32, ink);
     let painter = ui.painter();
     match screen {
         Screen::Home => {
-            painter.add(egui::Shape::line(
-                vec![at(1.0, 7.0), at(8.0, 1.5), at(15.0, 7.0)],
-                stroke,
-            ));
-            painter.add(egui::Shape::line(
-                vec![
-                    at(3.0, 6.5),
-                    at(3.0, 14.5),
-                    at(6.5, 14.5),
-                    at(6.5, 10.0),
-                    at(9.5, 10.0),
-                    at(9.5, 14.5),
-                    at(13.0, 14.5),
-                    at(13.0, 6.5),
-                ],
-                stroke,
-            ));
+            for (x, y) in [(1.0, 1.0), (9.0, 1.0), (1.0, 9.0), (9.0, 9.0)] {
+                let tile = Rect::from_min_size(rect.min + Vec2::new(x, y), Vec2::splat(6.0));
+                painter.rect_stroke(tile, 1.5, stroke, egui::StrokeKind::Inside);
+            }
         }
         Screen::Settings => {
-            for (y, x) in [(4.0, 6.0), (12.0, 10.0)] {
-                painter.line_segment([at(1.0, y), at(x - 2.0, y)], stroke);
-                painter.line_segment([at(x + 2.0, y), at(15.0, y)], stroke);
-                painter.circle_stroke(at(x, y), 2.0, stroke);
-            }
+            let center = rect.center();
+            let outline = (0..24)
+                .map(|step| {
+                    let angle = step as f32 * std::f32::consts::TAU / 24.0;
+                    let radius = if step % 4 < 2 { 7.5 } else { 5.7 };
+                    center + Vec2::angled(angle) * radius
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(outline, stroke));
+            painter.circle_stroke(center, 2.65, stroke);
         }
     }
 }
