@@ -155,6 +155,36 @@ pub fn table(
                 builder
                     .column(Column::exact(number_width).clip(true))
                     .header(ROW_HEIGHT, |mut header| {
+                        header.col(|ui| {
+                            ui.painter().rect_filled(ui.max_rect(), 0.0, colors.header);
+                            ui.add_space(16.0);
+                            let mut all_checked =
+                                !files.is_empty() && selected.len() == files.len();
+                            let partial = !selected.is_empty() && !all_checked;
+                            let checkbox = ui.add_enabled(
+                                !files.is_empty(),
+                                egui::Checkbox::new(&mut all_checked, "").indeterminate(partial),
+                            );
+                            let label = locale.text(text::SELECT_ALL_FILES);
+                            ui.ctx().accesskit_node_builder(checkbox.id, |node| {
+                                node.set_label(label);
+                                if partial {
+                                    node.set_toggled(if all_checked {
+                                        egui::accesskit::Toggled::True
+                                    } else {
+                                        egui::accesskit::Toggled::Mixed
+                                    });
+                                }
+                            });
+                            let checkbox = checkbox.on_hover_text(label);
+                            if checkbox.changed() {
+                                selected.clear();
+                                if all_checked {
+                                    selected.extend(0..files.len());
+                                }
+                                ui.ctx().request_repaint();
+                            }
+                        });
                         let titles = [
                             Some(text::FILENAME),
                             Some(text::SIZE),
@@ -164,13 +194,11 @@ pub fn table(
                         .into_iter()
                         .flatten()
                         .map(|title| locale.text(title));
-                        for title in std::iter::once("").chain(titles) {
+                        for title in titles {
                             header.col(|ui| {
                                 ui.painter().rect_filled(ui.max_rect(), 0.0, colors.header);
-                                if !title.is_empty() {
-                                    ui.add_space(8.0);
-                                    ui.add(Label::new(semibold(title)).truncate());
-                                }
+                                ui.add_space(8.0);
+                                ui.add(Label::new(semibold(title)).truncate());
                             });
                         }
                     })
@@ -289,7 +317,7 @@ mod tests {
     use egui::accesskit::{Action, ActionRequest, Role};
 
     #[test]
-    fn assistive_technology_can_select_one_file_without_selecting_another() {
+    fn assistive_technology_can_select_one_file_or_toggle_all_files() {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         crate::ui::theme::configure(&ctx);
@@ -310,7 +338,7 @@ mod tests {
             cloud_enabled: true,
         };
         let mut selected = BTreeSet::new();
-        let mut render = |events| {
+        let render = |selected: &mut BTreeSet<usize>, events| {
             ctx.run(
                 egui::RawInput {
                     events,
@@ -322,19 +350,22 @@ mod tests {
                 },
                 |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        table(ui, &colors, Locale::English, Some(&snapshot), &mut selected)
+                        table(ui, &colors, Locale::English, Some(&snapshot), selected)
                     });
                 },
             )
         };
-        let nodes = render(Vec::new())
+        let nodes = render(&mut selected, Vec::new())
             .platform_output
             .accesskit_update
             .unwrap()
             .nodes;
         let mut rows: Vec<_> = nodes
             .iter()
-            .filter(|(_, node)| node.role() == Role::CheckBox)
+            .filter(|(_, node)| {
+                node.role() == Role::CheckBox
+                    && node.label().is_some_and(|label| label.ends_with(".sav"))
+            })
             .collect();
         assert_eq!(rows.len(), 2);
         rows.sort_unstable_by(|(_, left), (_, right)| {
@@ -352,11 +383,25 @@ mod tests {
                 .unwrap()
                 .starts_with("Last modified:")
         );
-        render(vec![egui::Event::AccessKitActionRequest(ActionRequest {
-            action: Action::Click,
-            target: rows[1].0,
-            data: None,
-        })]);
+        let click = |target| {
+            vec![egui::Event::AccessKitActionRequest(ActionRequest {
+                action: Action::Click,
+                target,
+                data: None,
+            })]
+        };
+        render(&mut selected, click(rows[1].0));
         assert_eq!(selected, BTreeSet::from([1]));
+
+        let (select_all, _) = nodes
+            .iter()
+            .find(|(_, node)| {
+                node.role() == Role::CheckBox && node.label() == Some("Select all files")
+            })
+            .expect("the table header has a Select all files checkbox");
+        render(&mut selected, click(*select_all));
+        assert_eq!(selected, BTreeSet::from([0, 1]));
+        render(&mut selected, click(*select_all));
+        assert!(selected.is_empty());
     }
 }
