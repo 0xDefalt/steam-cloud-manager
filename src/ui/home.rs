@@ -359,7 +359,6 @@ impl Home {
                     locale.files(self.selected.len()),
                     snapshot.app_id
                 ));
-                ui.label(locale.text(text::DELETE_EXPLANATION));
                 egui::ScrollArea::vertical()
                     .max_height(120.0)
                     .show(ui, |ui| {

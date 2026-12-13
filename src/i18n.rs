@@ -144,6 +144,7 @@ pub mod text {
     pub const REFRESH: Text = Text("Refresh", "Atualizar");
     pub const REFRESHING: Text = Text("Refreshing files…", "Atualizando arquivos…");
     pub const FILENAME: Text = Text("Filename", "Nome do arquivo");
+    pub const SELECT_ALL_FILES: Text = Text("Select all files", "Selecionar todos os arquivos");
     pub const SIZE: Text = Text("Size", "Tamanho");
     pub const MODIFIED: Text = Text("Last modified", "Modificado em");
     pub const IN_CLOUD: Text = Text("In the cloud", "Na nuvem");
@@ -168,10 +169,6 @@ pub mod text {
     pub const SAVE_DIALOG: Text = Text("Save a copy of the file", "Salvar cópia do arquivo");
     pub const DELETE: Text = Text("Delete", "Excluir");
     pub const DELETE_CONFIRMATION: Text = Text("Delete files?", "Excluir arquivos?");
-    pub const DELETE_EXPLANATION: Text = Text(
-        "Steam removes the local copies and syncs the deletion to the cloud.",
-        "A Steam remove as cópias locais e sincroniza a exclusão com a nuvem.",
-    );
     pub const DELETE_FILES: Text = Text("Delete files", "Excluir arquivos");
     pub const DELETING: Text = Text("Deleting files…", "Excluindo arquivos…");
     pub const CANCEL: Text = Text("Cancel", "Cancelar");
