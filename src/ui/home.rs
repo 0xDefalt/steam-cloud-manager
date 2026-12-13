@@ -12,7 +12,9 @@ use crate::cloud::{CloudError, Snapshot};
 use crate::i18n::{Locale, Text, text};
 use crate::ui::files::{self, FileAction, format_size};
 use crate::ui::search::{SearchAction, SearchDialog};
-use crate::ui::theme::{ButtonKind, CONTROL_HEIGHT, Palette, button, semibold, workspace_gutter};
+use crate::ui::theme::{
+    ButtonKind, CONTROL_HEIGHT, Palette, button, card, semibold, workspace_gutter,
+};
 use crate::worker::{Change, Request, Worker};
 
 pub struct Home {
@@ -187,13 +189,18 @@ impl Home {
         locale: Locale,
         vertical_padding: i8,
     ) {
-        Frame::new()
-            .fill(colors.layer)
-            .stroke(colors.stroke())
-            .inner_margin(Margin::symmetric(16, vertical_padding))
+        card(colors)
+            .inner_margin(Margin::symmetric(20, vertical_padding))
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                let field_label = ui.label(semibold(locale.text(text::APP_ID)));
+                ui.horizontal(|ui| {
+                    ui.heading(semibold(locale.text(text::STEAM_CONNECTION)).size(19.0));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        self.session_tag(ui, colors, locale)
+                    });
+                });
+                ui.add_space(4.0);
+                let field_label = ui.label(semibold(locale.text(text::APP_ID)).size(13.0));
                 ui.horizontal_wrapped(|ui| {
                     let input = ui
                         .add_sized(
@@ -272,7 +279,7 @@ impl Home {
                     if self.invalid_app_id {
                         ui.painter().rect_stroke(
                             input.rect,
-                            0.0,
+                            8.0,
                             egui::Stroke::new(1.0_f32, colors.danger),
                             egui::StrokeKind::Inside,
                         );
@@ -344,42 +351,50 @@ impl Home {
             return;
         };
         let response = egui::Modal::new(egui::Id::new("confirm_delete"))
-            .frame(
-                Frame::new()
-                    .fill(colors.layer)
-                    .stroke(colors.stroke())
-                    .inner_margin(24),
-            )
-            .backdrop_color(Color32::from_black_alpha(155))
+            .frame(card(colors).inner_margin(24))
+            .backdrop_color(Color32::from_black_alpha(135))
             .show(ctx, |ui| {
                 ui.set_width(432.0);
                 ui.label(semibold(locale.text(text::DELETE_CONFIRMATION)).size(24.0));
-                ui.label(format!(
-                    "{} · App ID {}",
-                    locale.files(self.selected.len()),
-                    snapshot.app_id
-                ));
-                egui::ScrollArea::vertical()
-                    .max_height(120.0)
+                ui.label(
+                    RichText::new(format!(
+                        "{} · App ID {}",
+                        locale.files(self.selected.len()),
+                        snapshot.app_id
+                    ))
+                    .color(colors.secondary_text),
+                );
+                Frame::new()
+                    .fill(colors.background)
+                    .stroke(colors.stroke())
+                    .corner_radius(8)
+                    .inner_margin(Margin::symmetric(12, 8))
                     .show(ui, |ui| {
-                        for file in self.selected.iter().filter_map(|&i| snapshot.files.get(i)) {
-                            ui.label(RichText::new(&file.name).monospace());
-                        }
+                        ui.set_min_width(ui.available_width());
+                        egui::ScrollArea::vertical()
+                            .max_height(120.0)
+                            .show(ui, |ui| {
+                                for file in
+                                    self.selected.iter().filter_map(|&i| snapshot.files.get(i))
+                                {
+                                    ui.label(RichText::new(&file.name).monospace());
+                                }
+                            });
                     });
-                ui.add_space(16.0);
-                ui.horizontal(|ui| {
-                    let cancel =
-                        button(ui, colors, ButtonKind::Secondary, locale.text(text::CANCEL));
-                    if dialog.focus_cancel && ui.is_rect_visible(cancel.rect) {
-                        cancel.request_focus();
-                        dialog.focus_cancel = false;
-                    }
+                ui.add_space(8.0);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let delete = button(
                         ui,
                         colors,
                         ButtonKind::Danger,
                         locale.text(text::DELETE_FILES),
                     );
+                    let cancel =
+                        button(ui, colors, ButtonKind::Secondary, locale.text(text::CANCEL));
+                    if dialog.focus_cancel && ui.is_rect_visible(cancel.rect) {
+                        cancel.request_focus();
+                        dialog.focus_cancel = false;
+                    }
                     (cancel.clicked(), delete.clicked())
                 })
                 .inner
@@ -505,13 +520,8 @@ impl Home {
                     )),
             )
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.heading(locale.text(text::CLOUD_FILES));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        self.session_tag(ui, colors, locale)
-                    });
-                });
-                ui.add_space(8.0);
+                ui.heading(semibold(locale.text(text::CLOUD_FILES)).size(32.0));
+                ui.add_space(if compact { 4.0 } else { 12.0 });
                 ui.add_enabled_ui(self.pending.is_none() && !self.dialog_is_open(), |ui| {
                     self.connection_controls(ui, colors, locale, if compact { 12 } else { 16 });
                 });
@@ -522,8 +532,8 @@ impl Home {
                 {
                     ui.colored_label(colors.danger, locale.text(text::CLOUD_DISABLED));
                 }
-                ui.add_space(if compact { 8.0 } else { 16.0 });
-                ui.scope(|ui| {
+                ui.add_space(if compact { 4.0 } else { 12.0 });
+                card(colors).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
                     ui.add_enabled_ui(self.pending.is_none() && !self.dialog_is_open(), |ui| {
                         self.file_toolbar(ui, frame, colors, locale);
@@ -572,10 +582,21 @@ impl Home {
                 colors.secondary_text,
             ),
         };
-        // This slot is laid out from the right, so the dot follows the label in code.
-        ui.label(RichText::new(label).small().color(colors.secondary_text));
-        let (dot_rect, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
-        ui.painter().circle_filled(dot_rect.center(), 3.0, dot);
+        Frame::new()
+            .fill(colors.background)
+            .stroke(colors.stroke())
+            .corner_radius(16)
+            .inner_margin(Margin::symmetric(10, 4))
+            .show(ui, |ui| {
+                ui.spacing_mut().interact_size.y = 0.0;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    ui.label(semibold(label).small().color(colors.secondary_text));
+                    let (mark, _) =
+                        ui.allocate_exact_size(egui::Vec2::splat(7.0), egui::Sense::hover());
+                    ui.painter().circle_filled(mark.center(), 3.0, dot);
+                });
+            });
     }
 }
 

@@ -22,6 +22,10 @@ $dll = @(Get-ChildItem -LiteralPath (Join-Path $release 'build') -Recurse -File 
 if ($dll.Count -ne 1) {
     throw "Expected one Steamworks redistributable in '$release/build', found $($dll.Count). Use a fresh Cargo target directory."
 }
+$fontLicense = @(Get-ChildItem -LiteralPath (Join-Path $release 'build') -Recurse -File -Filter "ui-font-$version-license.txt")
+if ($fontLicense.Count -ne 1) {
+    throw "Expected one license for the typeface embedded in version $version. Use a fresh Cargo target directory."
+}
 
 function Invoke-Wix {
     if ($Wix.EndsWith('.dll', [StringComparison]::OrdinalIgnoreCase)) {
@@ -34,7 +38,7 @@ function Invoke-Wix {
 $payload = (New-Item -ItemType Directory -Path (Join-Path $output 'payload') -Force).FullName
 Copy-Item -LiteralPath (Join-Path $release 'defalts-steam-cloud-manager.exe'), $dll[0].FullName -Destination $payload
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $payload 'LICENSE.txt')
-Copy-Item -LiteralPath (Join-Path $root 'assets/fonts/IBM-Plex-OFL.txt') -Destination $payload
+Copy-Item -LiteralPath $fontLicense[0].FullName -Destination (Join-Path $payload 'Typeface-LICENSE.txt')
 
 $name = "defalts-steam-cloud-manager-$version-setup"
 $msi = Join-Path $output "$name.msi"

@@ -8,7 +8,8 @@ use eframe::egui::{
 pub const CONTROL_HEIGHT: f32 = 40.0;
 pub const ROW_HEIGHT: f32 = 40.0;
 pub const GUTTER: i8 = 32;
-const SEMIBOLD: &str = "IBM Plex Sans Semibold";
+const SANS: &str = "App Sans";
+const SEMIBOLD: &str = "App Heading";
 
 pub fn workspace_gutter(ctx: &Context) -> i8 {
     if ctx.content_rect().width() < 720.0 {
@@ -98,22 +99,40 @@ pub fn semibold(text: impl Into<String>) -> RichText {
     RichText::new(text).family(FontFamily::Name(SEMIBOLD.into()))
 }
 
+pub(super) fn card(colors: &Palette) -> egui::Frame {
+    egui::Frame::new()
+        .fill(colors.layer)
+        .stroke(colors.stroke())
+        .corner_radius(14)
+}
+
+pub(super) fn control_corners(visuals: &mut egui::Visuals, radius: u8) {
+    let radius = CornerRadius::same(radius);
+    let widgets = &mut visuals.widgets;
+    widgets.inactive.corner_radius = radius;
+    widgets.hovered.corner_radius = radius;
+    widgets.active.corner_radius = radius;
+    widgets.open.corner_radius = radius;
+}
+
 pub fn configure(ctx: &Context) {
     let mut fonts = FontDefinitions::default();
     fonts.font_data.insert(
-        "IBM Plex Sans".into(),
-        Arc::new(FontData::from_static(include_bytes!(
-            "../../assets/fonts/IBMPlexSans-Regular.ttf"
-        ))),
+        SANS.into(),
+        Arc::new(FontData::from_static(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/ui-regular.font"
+        )))),
     );
     fonts.font_data.insert(
         SEMIBOLD.into(),
-        Arc::new(FontData::from_static(include_bytes!(
-            "../../assets/fonts/IBMPlexSans-SemiBold.ttf"
-        ))),
+        Arc::new(FontData::from_static(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/ui-heading.font"
+        )))),
     );
     let proportional = fonts.families.entry(FontFamily::Proportional).or_default();
-    proportional.insert(0, "IBM Plex Sans".into());
+    proportional.insert(0, SANS.into());
     let mut semibold = proportional.clone();
     semibold.insert(0, SEMIBOLD.into());
     fonts
@@ -144,7 +163,7 @@ pub fn configure(ctx: &Context) {
             visuals.panel_fill = colors.background;
             visuals.window_fill = colors.layer;
             visuals.window_stroke = colors.stroke();
-            visuals.window_corner_radius = CornerRadius::ZERO;
+            visuals.window_corner_radius = CornerRadius::same(14);
             visuals.extreme_bg_color = colors.field;
             visuals.faint_bg_color = colors.hover;
             visuals.warn_fg_color = colors.danger;
@@ -183,6 +202,7 @@ pub fn configure(ctx: &Context) {
             visuals.selection.bg_fill = colors.selected_hover;
             visuals.selection.stroke = Stroke::new(1.0_f32, colors.text);
             visuals.hyperlink_color = colors.focus;
+            control_corners(visuals, 8);
         });
     }
 }
@@ -200,6 +220,21 @@ pub fn button(
     kind: ButtonKind,
     label: &str,
 ) -> egui::Response {
+    styled_button(
+        ui,
+        colors,
+        kind,
+        egui::Button::new(label).min_size(egui::vec2(0.0, CONTROL_HEIGHT)),
+    )
+    .response
+}
+
+pub(super) fn styled_button(
+    ui: &mut egui::Ui,
+    colors: &Palette,
+    kind: ButtonKind,
+    control: egui::Button<'_>,
+) -> egui::AtomLayoutResponse {
     let (surface, ink, border) = match kind {
         ButtonKind::Primary => (colors.accent, colors.on_accent, Stroke::NONE),
         ButtonKind::Secondary => (
@@ -214,7 +249,8 @@ pub fn button(
         ButtonKind::Primary | ButtonKind::Danger => surface.lerp_to_gamma(ink, 0.08),
         ButtonKind::Secondary | ButtonKind::Ghost => colors.hover,
     };
-    let response = ui
+    let radius = ui.visuals().widgets.inactive.corner_radius;
+    let mut button = ui
         .scope(|ui| {
             let widgets = &mut ui.visuals_mut().widgets;
             set_widget_style(&mut widgets.inactive, surface, ink, border);
@@ -225,18 +261,21 @@ pub fn button(
                 ink,
                 border,
             );
-            ui.add(egui::Button::new(label).min_size(egui::vec2(0.0, CONTROL_HEIGHT)))
+            control.corner_radius(radius).atom_ui(ui)
         })
         .inner;
-    if response.has_focus() && ui.is_enabled() {
+    if button.response.has_focus() && ui.is_enabled() {
         ui.painter().rect_stroke(
-            response.rect.expand(2.0),
-            0.0,
+            button.response.rect.expand(2.0),
+            radius,
             Stroke::new(2.0_f32, colors.focus),
             egui::StrokeKind::Outside,
         );
     }
-    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    button.response = button
+        .response
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    button
 }
 
 fn set_widget_style(

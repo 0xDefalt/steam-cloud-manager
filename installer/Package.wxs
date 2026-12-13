@@ -22,7 +22,7 @@
           <File Source="$(var.Payload)\LICENSE.txt" KeyPath="yes" />
         </Component>
         <Component Id="FontLicense" Guid="*">
-          <File Source="$(var.Payload)\IBM-Plex-OFL.txt" KeyPath="yes" />
+          <File Source="$(var.Payload)\Typeface-LICENSE.txt" KeyPath="yes" />
         </Component>
       </Directory>
     </StandardDirectory>
